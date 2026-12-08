@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
+import { Fragment, useState } from "react";
+import { Box, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { Copy } from "lucide-react";
 import { formatCurrency } from "@artenova/shared";
 import { getItemLineTotal, type DraftItem } from "./adminOrderUi";
@@ -16,25 +16,28 @@ function readyToQuote(item: DraftItem) {
     && item.appliedAdjustments.every((charge) => charge.label.trim() !== "" && validAmount(charge.unitAmount));
 }
 
-function quoteMessage(items: DraftItem[], total: number, percent: number) {
-  const lines = items.map((item) => {
+function quoteLines(items: DraftItem[], total: number, percent: number) {
+  const lines = items.flatMap((item) => {
     const subtotal = getItemLineTotal(item);
-    const name = [item.productName.trim(), item.variantNameSnapshot.trim()].filter(Boolean).join(" — ");
+    const product = item.productName.trim().replace(/\s+/g, " ");
+    const variant = item.variantNameSnapshot.trim().replace(/\s+/g, " ");
+    const distinctVariant = variant && product.normalize("NFKC").localeCompare(variant.normalize("NFKC"), "es", { sensitivity: "base" }) !== 0;
+    const name = distinctVariant ? `${product} — ${variant}` : product;
     return [
-      `${Number(item.quantity)} × ${name}`,
-      `Precio por unidad: ${formatCurrency(subtotal / Number(item.quantity))}`,
-      `Subtotal: ${formatCurrency(subtotal)}`,
-    ].join("\n");
+      { prefix: "", value: String(Number(item.quantity)), suffix: ` × ${name}\n` },
+      { prefix: "Precio por unidad: ", value: formatCurrency(subtotal / Number(item.quantity)), suffix: "\n" },
+      { prefix: "Subtotal: ", value: formatCurrency(subtotal), suffix: "\n\n" },
+    ];
   });
   const totalCents = Math.round(total * 100);
   const depositCents = Math.round(totalCents * percent / 100);
-  const summary = [
-    `Total del pedido: ${formatCurrency(total)}`,
-    `Porcentaje de abono: ${percent} %`,
-    `Monto a abonar: ${formatCurrency(depositCents / 100)}`,
-    `Saldo después del abono: ${formatCurrency((totalCents - depositCents) / 100)}`,
+  return [
+    ...lines,
+    { prefix: "Total del pedido: ", value: formatCurrency(total), suffix: "\n" },
+    { prefix: "Porcentaje de abono: ", value: `${percent} %`, suffix: "\n" },
+    { prefix: "Monto a abonar: ", value: formatCurrency(depositCents / 100), suffix: "\n" },
+    { prefix: "Saldo después del abono: ", value: formatCurrency((totalCents - depositCents) / 100), suffix: "" },
   ];
-  return [...lines, summary.join("\n")].join("\n\n");
 }
 
 export function OrderQuoteSection({ items, total }: { items: DraftItem[]; total: number }) {
@@ -43,7 +46,8 @@ export function OrderQuoteSection({ items, total }: { items: DraftItem[]; total:
   const percent = Number(percentage.replace(",", "."));
   const valid = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(percentage) && percent <= 100;
   const ready = items.length > 0 && items.every(readyToQuote);
-  const message = valid && ready ? quoteMessage(items, total, percent) : "";
+  const lines = valid && ready ? quoteLines(items, total, percent) : [];
+  const message = lines.map(({ prefix, value, suffix }) => `${prefix}*${value}*${suffix}`).join("");
 
   async function copyMessage() {
     try {
@@ -63,10 +67,14 @@ export function OrderQuoteSection({ items, total }: { items: DraftItem[]; total:
           helperText={percentage && !valid ? "Ingresa un porcentaje entre 0 y 100." : undefined}
           slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }}
         />
-        <TextField fullWidth multiline minRows={3} label="Mensaje para el cliente" value={message}
-          placeholder="Completa los productos y el porcentaje de abono para ver el mensaje."
-          slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
-        />
+        <Box component="section" aria-label="Mensaje para el cliente" sx={{ width: "100%", border: 1, borderColor: "divider", borderRadius: 1, p: 1.5 }}>
+          <Typography variant="subtitle2" gutterBottom>Mensaje para el cliente</Typography>
+          {message ? <Typography component="div" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {lines.map(({ prefix, value, suffix }, index) => (
+              <Fragment key={index}>{prefix}<strong>{value}</strong>{suffix}</Fragment>
+            ))}
+          </Typography> : <Typography color="text.secondary">Completa los productos y el porcentaje de abono para ver el mensaje.</Typography>}
+        </Box>
         <IconButton aria-label="Copiar mensaje" title="Copiar mensaje" disabled={!message} onClick={() => void copyMessage()}>
           <Copy size={18} />
         </IconButton>

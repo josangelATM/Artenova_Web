@@ -202,8 +202,6 @@ export function AdminOrderFormPage() {
         />
       </AdminSection>
 
-      <OrderQuoteSection items={draft.items} total={itemsTotal} />
-
       <AdminSection title="Abonos" action={<Button variant="outlined" startIcon={<Plus size={18} />} onClick={addPayment}>Agregar abono</Button>}>
         <Stack spacing={1.5}>
           {payments.length === 0 && <Typography color="text.secondary">Sin abonos.</Typography>}
@@ -240,6 +238,8 @@ export function AdminOrderFormPage() {
           ))}
         </Stack>
       </AdminSection>
+
+      <OrderQuoteSection items={draft.items} total={itemsTotal} />
 
       <AdminSection title="Nota">
         <Grid container spacing={1.5}>
