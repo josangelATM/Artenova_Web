@@ -10,6 +10,7 @@ import { AdminBackButton, AdminBreadcrumbs } from "./adminCrudUi";
 import { AdminFormErrorAlert } from "./adminFormErrors";
 import { buildDraftItemsPayload, buildDraftPaymentsPayload, defaultItem, emptyPaymentDraft, getBalance, getItemsTotal, getPaidTotal, moneyInputAdornment, OrderItemsEditor, OrderSummaryStrip, type DraftItem, type DraftOrder, type DraftPayment } from "./adminOrderUi";
 import { AdminPageHeader, AdminSection } from "./adminUi";
+import { OrderQuoteSection } from "./OrderQuoteSection";
 
 const emptyDraft: DraftOrder = {
   customerName: "",
@@ -200,6 +201,8 @@ export function AdminOrderFormPage() {
           onClearFieldError={clearField}
         />
       </AdminSection>
+
+      <OrderQuoteSection items={draft.items} total={itemsTotal} />
 
       <AdminSection title="Abonos" action={<Button variant="outlined" startIcon={<Plus size={18} />} onClick={addPayment}>Agregar abono</Button>}>
         <Stack spacing={1.5}>
