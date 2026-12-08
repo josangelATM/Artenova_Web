@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Button, Grid, IconButton, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Grid, IconButton, InputAdornment, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { Plus, Trash2 } from "lucide-react";
 import { orderContactMethodLabels, orderContactMethodValues, type Order, type Product } from "@artenova/shared";
 import { useNavigate } from "react-router-dom";
@@ -65,7 +65,9 @@ function getOrderFieldLabel(field: string) {
 export function AdminOrderFormPage() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState<DraftOrder>(emptyDraft);
-  const [payments, setPayments] = useState<DraftPayment[]>([]);
+  const [paymentDrafts, setPayments] = useState<DraftPayment[]>([]);
+  // null means the amount is the input; otherwise the percentage is the input.
+  const [enteredPercentage, setEnteredPercentage] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState(emptyFormErrorState);
@@ -83,7 +85,19 @@ export function AdminOrderFormPage() {
   }, []);
 
   const itemsTotal = useMemo(() => getItemsTotal(draft.items), [draft.items]);
-  const paidTotal = useMemo(() => getPaidTotal(payments), [payments]);
+  const percentValue = Number(enteredPercentage?.replace(",", "."));
+  const validPercentage = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(enteredPercentage ?? "") && percentValue <= 100;
+  const invalidPercentage = Boolean(enteredPercentage) && !validPercentage;
+  const payments = paymentDrafts.map((payment, index) => {
+    if (index !== 0 || enteredPercentage === null) return payment;
+    const cents = Math.round(Math.round(itemsTotal * 100) * percentValue / 100);
+    return { ...payment, amount: validPercentage ? (cents / 100).toFixed(2) : "" };
+  });
+  const firstAmount = payments[0]?.amount ?? "";
+  const invalidAmount = firstAmount !== "" && !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(firstAmount);
+  const percentage = enteredPercentage ?? (firstAmount && !invalidAmount && itemsTotal > 0
+    ? String(Number((Number(firstAmount) * 100 / itemsTotal).toFixed(2))) : "");
+  const paidTotal = getPaidTotal(payments);
   const balance = useMemo(() => getBalance(itemsTotal, paidTotal), [itemsTotal, paidTotal]);
 
   const updateDraftField = useCallback(<K extends keyof DraftOrder>(field: K, value: DraftOrder[K]) => {
@@ -112,6 +126,7 @@ export function AdminOrderFormPage() {
   }
 
   function removePayment(index: number) {
+    if (index === 0) setEnteredPercentage(null);
     setPayments((current) => current.filter((_, paymentIndex) => paymentIndex !== index));
   }
 
@@ -152,7 +167,7 @@ export function AdminOrderFormPage() {
         title="Nuevo pedido"
         action={(
           <Stack direction="row" spacing={1}>
-            <Button variant="contained" onClick={() => void save()} disabled={saving}>
+            <Button variant="contained" onClick={() => void save()} disabled={saving || invalidPercentage || invalidAmount}>
               {saving ? "Guardando..." : "Guardar pedido"}
             </Button>
             <AdminBackButton to="/admin/pedidos" />
@@ -215,8 +230,17 @@ export function AdminOrderFormPage() {
                   </IconButton>
                 </Stack>
                 <Grid container spacing={1.25}>
-                  <Grid size={{ xs: 12, md: 3 }}>
-                    <TextField fullWidth size="small" label="Monto" value={payment.amount} onChange={(event) => updatePayment(index, { amount: event.target.value })} error={Boolean(getFieldError(formError, `payments.${index}.amount`))} helperText={getFieldError(formError, `payments.${index}.amount`)} slotProps={{ input: { startAdornment: moneyInputAdornment } }} />
+                  {index === 0 && <Grid size={{ xs: 6, md: 3 }}>
+                    <TextField fullWidth size="small" label="Porcentaje de abono" value={percentage}
+                      onChange={(event) => { clearField("payments.0.amount"); setEnteredPercentage(event.target.value.trim()); }}
+                      error={invalidPercentage} helperText={invalidPercentage ? "Ingresa un porcentaje entre 0 y 100." : undefined}
+                      slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }} />
+                  </Grid>}
+                  <Grid size={{ xs: index === 0 ? 6 : 12, md: 3 }}>
+                    <TextField fullWidth size="small" label="Monto" value={payment.amount} onChange={(event) => {
+                      if (index === 0) setEnteredPercentage(null);
+                      updatePayment(index, { amount: index === 0 ? event.target.value.replace(",", ".") : event.target.value });
+                    }} error={(index === 0 && invalidAmount) || Boolean(getFieldError(formError, `payments.${index}.amount`))} helperText={index === 0 && invalidAmount ? "Ingresa un monto con hasta dos decimales." : getFieldError(formError, `payments.${index}.amount`)} slotProps={{ htmlInput: { inputMode: "decimal" }, input: { startAdornment: moneyInputAdornment } }} />
                   </Grid>
                   <Grid size={{ xs: 12, md: 3 }}>
                     <TextField fullWidth size="small" select label="Método" value={payment.method} onChange={(event) => updatePayment(index, { method: event.target.value as DraftPayment["method"] })} error={Boolean(getFieldError(formError, `payments.${index}.method`))} helperText={getFieldError(formError, `payments.${index}.method`)}>
@@ -226,20 +250,19 @@ export function AdminOrderFormPage() {
                       <MenuItem value="otro">Otro</MenuItem>
                     </TextField>
                   </Grid>
-                  <Grid size={{ xs: 12, md: 6 }}>
+                  <Grid size={{ xs: 12, md: index === 0 ? 3 : 6 }}>
                     <TextField fullWidth size="small" label="Referencia" value={payment.reference} onChange={(event) => updatePayment(index, { reference: event.target.value })} error={Boolean(getFieldError(formError, `payments.${index}.reference`))} helperText={getFieldError(formError, `payments.${index}.reference`)} />
                   </Grid>
                   <Grid size={{ xs: 12 }}>
                     <TextField fullWidth size="small" label="Nota" value={payment.note} onChange={(event) => updatePayment(index, { note: event.target.value })} error={Boolean(getFieldError(formError, `payments.${index}.note`))} helperText={getFieldError(formError, `payments.${index}.note`)} multiline minRows={2} />
                   </Grid>
                 </Grid>
+                {index === 0 && <OrderQuoteSection items={draft.items} total={itemsTotal} percentage={percentage} amount={firstAmount} />}
               </Stack>
             </Paper>
           ))}
         </Stack>
       </AdminSection>
-
-      <OrderQuoteSection items={draft.items} total={itemsTotal} />
 
       <AdminSection title="Nota">
         <Grid container spacing={1.5}>
@@ -265,7 +288,7 @@ export function AdminOrderFormPage() {
       >
         <Paper sx={{ borderTop: "1px solid rgba(64,44,37,.12)", boxShadow: "0 -10px 28px rgba(64,44,37,.12)", p: 1.5 }}>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-            <Button sx={{ width: { xs: "100%", sm: "auto" } }} variant="contained" size="large" onClick={() => void save()} disabled={saving}>
+            <Button sx={{ width: { xs: "100%", sm: "auto" } }} variant="contained" size="large" onClick={() => void save()} disabled={saving || invalidPercentage || invalidAmount}>
               {saving ? "Guardando..." : "Guardar pedido"}
             </Button>
             <Box sx={{ width: { xs: "100%", sm: "auto" } }}>

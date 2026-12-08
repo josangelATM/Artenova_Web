@@ -1,9 +1,8 @@
 import { Fragment, useState } from "react";
-import { Box, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
+import { Box, IconButton, Stack, Typography } from "@mui/material";
 import { Copy } from "lucide-react";
 import { formatCurrency } from "@artenova/shared";
 import { getItemLineTotal, type DraftItem } from "./adminOrderUi";
-import { AdminSection } from "./adminUi";
 
 function validAmount(value: string) {
   return value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -16,7 +15,7 @@ function readyToQuote(item: DraftItem) {
     && item.appliedAdjustments.every((charge) => charge.label.trim() !== "" && validAmount(charge.unitAmount));
 }
 
-function quoteLines(items: DraftItem[], total: number, percent: number) {
+function quoteLines(items: DraftItem[], total: number, percent: number, amount: number) {
   const lines = items.flatMap((item) => {
     const subtotal = getItemLineTotal(item);
     const product = item.productName.trim().replace(/\s+/g, " ");
@@ -30,7 +29,7 @@ function quoteLines(items: DraftItem[], total: number, percent: number) {
     ];
   });
   const totalCents = Math.round(total * 100);
-  const depositCents = Math.round(totalCents * percent / 100);
+  const depositCents = Math.round(amount * 100);
   return [
     ...lines,
     { prefix: "Total del pedido: ", value: formatCurrency(total), suffix: "\n" },
@@ -40,13 +39,12 @@ function quoteLines(items: DraftItem[], total: number, percent: number) {
   ];
 }
 
-export function OrderQuoteSection({ items, total }: { items: DraftItem[]; total: number }) {
-  const [percentage, setPercentage] = useState("");
+export function OrderQuoteSection({ items, total, percentage, amount }: { items: DraftItem[]; total: number; percentage: string; amount: string }) {
   const [feedback, setFeedback] = useState({ message: "", status: "" });
   const percent = Number(percentage.replace(",", "."));
-  const valid = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(percentage) && percent <= 100;
+  const valid = percentage !== "" && validAmount(amount) && Number(amount) <= total;
   const ready = items.length > 0 && items.every(readyToQuote);
-  const lines = valid && ready ? quoteLines(items, total, percent) : [];
+  const lines = valid && ready ? quoteLines(items, total, percent, Number(amount)) : [];
   const message = lines.map(({ prefix, value, suffix }) => `${prefix}*${value}*${suffix}`).join("");
 
   async function copyMessage() {
@@ -59,27 +57,19 @@ export function OrderQuoteSection({ items, total }: { items: DraftItem[]; total:
   }
 
   return (
-    <AdminSection title="Cotización para el cliente">
       <Stack spacing={1.5} alignItems="flex-start">
-        <TextField label="Porcentaje de abono" size="small" value={percentage}
-          onChange={(event) => setPercentage(event.target.value.trim())}
-          error={Boolean(percentage) && !valid}
-          helperText={percentage && !valid ? "Ingresa un porcentaje entre 0 y 100." : undefined}
-          slotProps={{ htmlInput: { inputMode: "decimal" }, input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }}
-        />
         <Box component="section" aria-label="Mensaje para el cliente" sx={{ width: "100%", border: 1, borderColor: "divider", borderRadius: 1, p: 1.5 }}>
           <Typography variant="subtitle2" gutterBottom>Mensaje para el cliente</Typography>
           {message ? <Typography component="div" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             {lines.map(({ prefix, value, suffix }, index) => (
               <Fragment key={index}>{prefix}<strong>{value}</strong>{suffix}</Fragment>
             ))}
-          </Typography> : <Typography color="text.secondary">Completa los productos y el porcentaje de abono para ver el mensaje.</Typography>}
+          </Typography> : <Typography color="text.secondary">Completa los productos e ingresa el monto o el porcentaje del primer abono para ver el mensaje.</Typography>}
         </Box>
         <IconButton aria-label="Copiar mensaje" title="Copiar mensaje" disabled={!message} onClick={() => void copyMessage()}>
           <Copy size={18} />
         </IconButton>
         <Typography role="status" variant="body2">{message && feedback.message === message ? feedback.status : ""}</Typography>
       </Stack>
-    </AdminSection>
   );
 }
