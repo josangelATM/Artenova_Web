@@ -9,6 +9,7 @@ import { AdminBackButton, AdminBreadcrumbs } from "./adminCrudUi";
 import { AdminFormErrorAlert } from "./adminFormErrors";
 import { buildDraftItemsPayload, emptyPaymentDraft, getBalance, getItemsTotal, moneyInputAdornment, orderToDraft, OrderItemsEditor, OrderSummaryStrip, toNumberOrZero, type DraftOrder, type DraftPayment } from "./adminOrderUi";
 import { AdminPageHeader, AdminSection } from "./adminUi";
+import { depositPercentage, OrderQuoteSection } from "./OrderQuoteSection";
 
 function resolveOrderField(issue: ApiValidationIssue) {
   if (issue.key === "customerNote") return "note";
@@ -169,6 +170,7 @@ export function AdminOrderDetailPage() {
     );
   }
 
+  const firstPayment = order.payments?.[0];
   return (
     <Stack spacing={2.5} sx={{ pb: { xs: 12, md: 2 } }}>
       <AdminBreadcrumbs items={[{ label: "Admin", to: "/admin" }, { label: "Pedidos", to: "/admin/pedidos" }, { label: order.code }]} />
@@ -299,6 +301,15 @@ export function AdminOrderDetailPage() {
               </Stack>
             </Paper>
           )) : <Typography color="text.secondary">Sin abonos.</Typography>}
+          {firstPayment && (
+            <OrderQuoteSection
+              saved
+              items={draft.items}
+              total={itemsTotal}
+              percentage={depositPercentage(firstPayment.amount, itemsTotal)}
+              amount={String(firstPayment.amount)}
+            />
+          )}
           <Divider />
           <Stack spacing={1.25}>
             <Grid container spacing={1.25}>

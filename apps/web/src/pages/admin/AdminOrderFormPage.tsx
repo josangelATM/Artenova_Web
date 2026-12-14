@@ -10,7 +10,7 @@ import { AdminBackButton, AdminBreadcrumbs } from "./adminCrudUi";
 import { AdminFormErrorAlert } from "./adminFormErrors";
 import { buildDraftItemsPayload, buildDraftPaymentsPayload, defaultItem, emptyPaymentDraft, getBalance, getItemsTotal, getPaidTotal, moneyInputAdornment, OrderItemsEditor, OrderSummaryStrip, type DraftItem, type DraftOrder, type DraftPayment } from "./adminOrderUi";
 import { AdminPageHeader, AdminSection } from "./adminUi";
-import { OrderQuoteSection } from "./OrderQuoteSection";
+import { depositPercentage, OrderQuoteSection } from "./OrderQuoteSection";
 
 const emptyDraft: DraftOrder = {
   customerName: "",
@@ -95,8 +95,8 @@ export function AdminOrderFormPage() {
   });
   const firstAmount = payments[0]?.amount ?? "";
   const invalidAmount = firstAmount !== "" && !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(firstAmount);
-  const percentage = enteredPercentage ?? (firstAmount && !invalidAmount && itemsTotal > 0
-    ? String(Number((Number(firstAmount) * 100 / itemsTotal).toFixed(2))) : "");
+  const percentage = enteredPercentage ?? (firstAmount && !invalidAmount
+    ? depositPercentage(Number(firstAmount), itemsTotal) : "");
   const paidTotal = getPaidTotal(payments);
   const balance = useMemo(() => getBalance(itemsTotal, paidTotal), [itemsTotal, paidTotal]);
 

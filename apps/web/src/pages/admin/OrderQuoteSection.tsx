@@ -39,7 +39,11 @@ function quoteLines(items: DraftItem[], total: number, percent: number, amount: 
   ];
 }
 
-export function OrderQuoteSection({ items, total, percentage, amount }: { items: DraftItem[]; total: number; percentage: string; amount: string }) {
+export function depositPercentage(amount: number, total: number) {
+  return total > 0 ? String(Number((amount * 100 / total).toFixed(2))) : "";
+}
+
+export function OrderQuoteSection({ items, total, percentage, amount, saved = false }: { items: DraftItem[]; total: number; percentage: string; amount: string; saved?: boolean }) {
   const [feedback, setFeedback] = useState({ message: "", status: "" });
   const percent = Number(percentage.replace(",", "."));
   const valid = percentage !== "" && validAmount(amount) && Number(amount) <= total;
@@ -64,7 +68,11 @@ export function OrderQuoteSection({ items, total, percentage, amount }: { items:
             {lines.map(({ prefix, value, suffix }, index) => (
               <Fragment key={index}>{prefix}<strong>{value}</strong>{suffix}</Fragment>
             ))}
-          </Typography> : <Typography color="text.secondary">Completa los productos e ingresa el monto o el porcentaje del primer abono para ver el mensaje.</Typography>}
+          </Typography> : <Typography color="text.secondary">
+            {saved
+              ? "Revisa los productos y el total del pedido. El total debe ser positivo y cubrir el primer abono."
+              : "Completa los productos e ingresa el monto o el porcentaje del primer abono para ver el mensaje."}
+          </Typography>}
         </Box>
         <IconButton aria-label="Copiar mensaje" title="Copiar mensaje" disabled={!message} onClick={() => void copyMessage()}>
           <Copy size={18} />
