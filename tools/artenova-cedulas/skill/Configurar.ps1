@@ -19,7 +19,7 @@ if (!$server) {
     & $codex.Source mcp add $name --url $url
 } elseif ($server.transport.url -ne $url -or !$server.enabled) {
     throw 'Revisa el servidor canva-artenova en Codex. No se ha cambiado su configuracion.'
-} elseif ($server.auth_status -ne 'oauth') {
+} elseif ($server.auth_status -notin @('oauth', 'o_auth')) {
     & $codex.Source mcp login $name
 }
 if ($LASTEXITCODE -ne 0) { Write-Warning 'Canva pendiente. Ejecuta codex mcp login canva-artenova.' }
