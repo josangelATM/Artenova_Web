@@ -8,6 +8,7 @@ import { adminRouter } from "./routes/admin";
 import { catalogRouter } from "./routes/catalog";
 import { ordersRouter } from "./routes/orders";
 import { adminQrRouter, qrRouter } from "./routes/qrs";
+import { cedulasRouter, adminCedulasRouter } from "./routes/cedulas";
 import { seoRouter } from "./routes/seo";
 import { errorHandler } from "./middleware/errors";
 
@@ -69,6 +70,8 @@ export function createApp() {
   app.use("/api/catalog", catalogRouter);
   app.use("/api/orders", ordersRouter);
   app.use("/api/qrs", qrRouter);
+  app.use("/api/v1/cedulas", cedulasRouter);
+  app.use("/api/admin/cedulas", adminCedulasRouter);
   app.use("/api/admin/qrs", adminQrRouter);
   app.use("/api/admin", adminRouter);
   app.use(errorHandler);

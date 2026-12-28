@@ -223,6 +223,10 @@ export const api = {
     request<Order>(`/api/admin/orders/${id}/payments`, { method: "POST", body: JSON.stringify(input) }),
   updateAdminOrderStatus: (id: string, input: UpdateAdminOrderStatusInput) =>
     request<Order>(`/api/admin/orders/${id}/status`, { method: "PUT", body: JSON.stringify(input) }),
+  cedulaAccess: () => request<{ activo: boolean; actualizado: string | null }>("/api/admin/cedulas/token"),
+  rotateCedulaToken: () => request<{ activo: boolean; actualizado: string; token: string }>(
+    "/api/admin/cedulas/token", { method: "POST", body: "{}" }),
+  revokeCedulaToken: () => request<void>("/api/admin/cedulas/token", { method: "DELETE" }),
   adminQRCodes: () => request<QRCode[]>("/api/admin/qrs"),
   adminQRCode: (id: string) => request<QRCode>(`/api/admin/qrs/${id}`),
   saveAdminQRCode: (id: string | undefined, input: AdminQRCodeInput) =>

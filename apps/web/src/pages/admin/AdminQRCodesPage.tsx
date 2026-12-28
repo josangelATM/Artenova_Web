@@ -7,6 +7,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { api } from "../../lib/api";
 import { AdminDataGrid, AdminListToolbar, adminViewEditColumns } from "./adminCrudUi";
 import { AdminPageHeader, StatusChip } from "./adminUi";
+import { CedulaAccessDialog } from "./CedulaAccessDialog";
 
 const qrTypeLabels: Record<QRCode["type"], string> = {
   url: "URL",
@@ -125,9 +126,12 @@ export function AdminQRCodesPage() {
         title="QR"
         subtitle="Gestiona códigos QR dinámicos independientes del catálogo y revisa su actividad básica."
         action={(
-          <Button component={RouterLink} to="/admin/qrs/nuevo" variant="contained" startIcon={<Plus size={18} />}>
-            Nuevo QR
-          </Button>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <CedulaAccessDialog />
+            <Button component={RouterLink} to="/admin/qrs/nuevo" variant="contained" startIcon={<Plus size={18} />}>
+              Nuevo QR
+            </Button>
+          </Stack>
         )}
       />
       <AdminListToolbar

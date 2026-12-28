@@ -391,7 +391,14 @@ model SiteSettings {
   updatedAt   DateTime @updatedAt
 }
 
+model CedulaAccess {
+  id        Int      @id
+  digest    String
+  updatedAt DateTime @updatedAt
+}
+
 model QRCode {
+  cedulaRef         String?      @unique
   id                String       @id @default(cuid())
   name              String
   token             String       @unique
