@@ -11,7 +11,15 @@
 7. Verifica que el nombre quepa en una o dos líneas sin cubrir rótulos. El ejecutable propone saltos y tamaños, pero el ancho real puede cambiar en Canva. Corrige con `format_text`, `locator_id` y `formatting: {"font_size":33}` para nombres de dos líneas. Ajusta el valor al espacio disponible. Revisa también razas y teléfonos largos. Comprueba el texto contra Pedido.json, ambos retratos, teléfono junto al icono, firma, especie, color y agujero. No reutilices imágenes de ejemplo cuando falte la foto nueva.
 8. Muestra el borrador. Solo después de la aprobación explícita usa `edit_design` con `finalize: commit` y verifica con `read_design`. Ante rechazo definitivo usa `cancel`. Si se desconoce el resultado de un guardado, verifica la copia antes de repetir.
 
-## Exportación por MCP
+## Foto
+
+Después de guardar, pide get_design_pages para la primera página de la copia y usa items[0].thumbnail.url. Conserva solo el ID de la copia en canva_id de Pedido.json. Comprueba que el diseño devuelto corresponda a la mascota y que sea el definitivo. Envía la URL temporal por entrada estándar sin guardarla en archivos ni mostrarla al usuario.
+
+    $urlTemporal | & (Join-Path $raizSkill 'Foto.ps1') -Carpeta $pedido -Diseno $idCopia
+
+El resultado es la ruta de la foto PNG para pantalla, ya recortada a la placa. Revisa los textos, los teléfonos y los retratos contra el pedido antes de entregarla. Si aún aparece la mascota del modelo, vuelve a consultar la misma copia hasta comprobar la actualización. Si la imagen sigue desactualizada, entrega el enlace de la copia y explica qué falta. No marques como impreso un pedido que solo tiene foto.
+
+## Taller
 
 1. Comprueba que esté conectado el servidor canva-artenova en Codex. Usa su herramienta export-design (o export_design) para el ID de la copia guardada y aprobada de una sola página. Consulta get-export-formats si está disponible. Pide PDF de máxima calidad permitida, sin marcas ni sangrado. Si Canva no entrega un PDF con texto, solicita PNG sin pérdidas de 3200 píxeles de ancho o la mayor resolución disponible. Contrasta nombres, fecha, teléfonos y especie con la vista previa de la copia exacta antes de procesar un PNG. No uses miniaturas.
 2. Usa el enlace temporal de job.urls solo si el trabajo terminó con éxito y contiene un único resultado. Pasa ese enlace por entrada estándar a Cedulas.exe, sin imprimirlo ni guardarlo en archivos, en el pedido o en el historial. Usa una variable en memoria y la URL editable limpia del diseño aprobado.
