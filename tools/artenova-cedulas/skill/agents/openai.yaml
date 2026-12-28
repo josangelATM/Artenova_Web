@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cédulas de mascotas · Artenova"
+  short_description: "Crea cédulas en Canva y prepara los archivos de taller"
+  default_prompt: "Usa $artenova-cedulas con el mensaje y la foto adjuntos para preparar la cédula y mostrarme la vista previa."

@@ -1,0 +1,43 @@
+ARTENOVA  /  Cédulas de mascotas
+Versión 2.0.0  ·  Windows 10 y 11 de 64 bits
+
+CONFIGURACIÓN INICIAL EN CADA PC
+
+1. Instala Codex con su CLI y conecta el complemento Canva con la cuenta
+   que tiene acceso a las plantillas de Artenova.
+2. En la administración de Artenova ve a QR > Acceso a cédulas.
+   Genera un solo token y guárdalo en tu gestor de contraseñas.
+   Usa el mismo en ambas PC. Renovarlo invalida el anterior en las dos.
+3. Extrae el ZIP completo y abre Instalar.cmd con tu usuario habitual.
+   Pega el token cuando aparezca el campo oculto. Enter permite omitirlo.
+   El programa valida el acceso y cifra el token con tu perfil de Windows.
+4. Autoriza el servidor oficial de Canva cuando Codex te lo solicite.
+   Abre un chat nuevo para que Codex detecte las herramientas.
+   No necesitas Python, Git ni mantener abiertas sesiones web.
+5. Si falta una autorización, abre Configurar.cmd en
+   %USERPROFILE%\.agents\skills\artenova-cedulas\ para reintentar.
+   No compartas contraseñas, tokens ni enlaces de descarga en el chat.
+PRIMER PEDIDO
+
+Adjunta la foto y escribe, por ejemplo,
+
+$artenova-cedulas Luna Pérez, gata criolla, hembra, 14/03/2022.
+Mediana, fucsia, teléfono 6000-0000, sin QR. Muéstrame la prueba.
+
+También puedes pegar el mensaje del cliente. Revisa el nombre, la fecha,
+el teléfono, el encuadre y el destino de WhatsApp antes de aprobar.
+Usa datos reales solo en pedidos reales. Las pruebas no necesitan crear QR.
+
+ENTREGA
+
+Las carpetas de trabajo están en %USERPROFILE%\Artenova-Cedulas.
+Cada una tiene una referencia única. Para cambiar de PC lleva la carpeta
+del pedido o indica la referencia del registro en la web. Las dos PC usan
+las mismas plantillas editables de Canva. Los pedidos locales no se sincronizan.
+
+Cliente.png sirve para revisar o enviar. Frente.png es el arte con exterior
+transparente. El SVG incluye arte y trazados de corte en milímetros.
+Para imprimir oculta el grupo corte. Para cortar usa solo contorno y orificio.
+No vuelvas a cortar el reverso si ya tienes el molde. Importa a escala 100 %.
+Comprueba en Silhouette las medidas y haz una muestra antes de una tirada.
+Prueba el QR físico con el teléfono sobre el color elegido.
