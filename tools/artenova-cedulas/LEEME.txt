@@ -1,13 +1,16 @@
 ARTENOVA  /  Cédulas de mascotas
-Versión 2.0.0  ·  Windows 10 y 11 de 64 bits
+Versión 2.0.1  ·  Windows 10 y 11 de 64 bits
 
 CONFIGURACIÓN INICIAL EN CADA PC
 
 1. Instala Codex con su CLI y conecta el complemento Canva con la cuenta
    que tiene acceso a las plantillas de Artenova.
 2. En la administración de Artenova ve a QR > Acceso a cédulas.
-   Genera un solo token y guárdalo en tu gestor de contraseñas.
+   Si ya tienes un token activo, consérvalo. Solo si aún no tienes acceso,
+   genera un solo token y guárdalo en tu gestor de contraseñas.
    Usa el mismo en ambas PC. Renovarlo invalida el anterior en las dos.
+   Para verlo en privado en la PC configurada, ejecuta Token-segunda-PC.cmd
+   desde %USERPROFILE%\.agents\skills\artenova-cedulas\ en esa PC.
 3. Extrae el ZIP completo y abre Instalar.cmd con tu usuario habitual.
    Pega el token cuando aparezca el campo oculto. Enter permite omitirlo.
    El programa valida el acceso y cifra el token con tu perfil de Windows.
@@ -17,6 +20,11 @@ CONFIGURACIÓN INICIAL EN CADA PC
 5. Si falta una autorización, abre Configurar.cmd en
    %USERPROFILE%\.agents\skills\artenova-cedulas\ para reintentar.
    No compartas contraseñas, tokens ni enlaces de descarga en el chat.
+
+La autorización de Canva y la disponibilidad de export-design se
+comprueban por separado. Si Codex no recibe esa herramienta, la descarga
+automática queda pendiente. Un PDF de impresión que ya tengas sirve
+para completar el frente desde el archivo original.
 PRIMER PEDIDO
 
 Adjunta la foto y escribe, por ejemplo,

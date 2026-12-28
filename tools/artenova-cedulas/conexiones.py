@@ -94,7 +94,8 @@ def request(route, data=None, token=None):
     token = token if token is not None else access_key()
     if not TOKEN.fullmatch(token):
         raise ValueError("Formato del token de cédulas inválido.")
-    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
+               "User-Agent": "Artenova-Cedulas/2.0 (Windows; +https://artenovapty.com)"}
     body = json.dumps(data).encode() if data is not None else None
     req = Request(API + route, data=body, headers=headers)
     if route.endswith((".png", ".svg")):

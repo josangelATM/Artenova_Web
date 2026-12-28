@@ -43,6 +43,7 @@ class Connections(unittest.TestCase):
             net.check(token)
             req = receive.call_args.args[0]
             self.assertEqual(req.get_header("Authorization"), "Bearer " + token)
+            self.assertTrue(req.get_header("User-agent").startswith("Artenova-Cedulas/"))
             self.assertNotIn(token, req.full_url)
         for code in (401, 403, 409, 429, 500):
             with patch("conexiones.build_opener") as opener:

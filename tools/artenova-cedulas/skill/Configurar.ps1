@@ -2,9 +2,15 @@
 param()
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $PSScriptRoot 'bin\Cedulas.exe'
-Write-Host 'Usa el token compartido de Artenova. Si ya se configuro, presiona Enter para conservarlo.'
-& $exe configurar
-if ($LASTEXITCODE -ne 0) { Write-Warning 'Token pendiente. Reintenta con Configurar.cmd.' }
+if (Test-Path -LiteralPath "$env:LOCALAPPDATA\Artenova\Cedulas\acceso.dpapi") {
+    & $exe estado
+    $activo = ($LASTEXITCODE -eq 0)
+} else { $activo = $false }
+if (!$activo) {
+    Write-Host 'Usa el token compartido de Artenova. Presiona Enter para omitirlo.'
+    & $exe configurar
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Token pendiente. Reintenta con Configurar.cmd.' }
+}
 $codex = Get-Command codex.exe -ErrorAction SilentlyContinue
 if (!$codex) {
     Write-Warning 'Instala la CLI de Codex y vuelve a ejecutar Configurar.cmd.'
