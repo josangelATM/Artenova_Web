@@ -81,6 +81,19 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.operations(d,page,"retrato","molde")
 
+    def test_compact(self):
+        for species in ("canina", "felina"):
+            d = app.normalize(dict(ORDER, especie=species))
+            model = app.page_model(d, {"width": 670, "height": 499})
+            self.assertAlmostEqual(model["capas"]["base"][2], 670)
+            x, y, w, h = app.CONFIG["modelos"][species]["capas"]["base"]
+            crop = fixture(d).resize((600,447), box=(x, y, x+w, y+h))
+            for size in app.SIZES:
+                output = app.render_front(crop, dict(d, tamano=size))
+                self.assertEqual(output.width, 1800)
+            with self.assertRaisesRegex(ValueError, "300 ppp"):
+                app.render_front(crop.resize((518,386)), dict(d, tamano="grande"))
+
     def test_name(self):
         for species in app.CONFIG["modelos"]:
             self.assertEqual(app.fit_name("Toby Pérez", species), ("Toby Pérez", None))

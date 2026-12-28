@@ -161,10 +161,23 @@ def fit_name(name, species):
     return "\n".join(lines), min(33, max(17, int(available / max(map(units, lines)))))
 
 
+def page_model(record, dimensions):
+    model = CONFIG["modelos"][record["especie"]]
+    if dimensions == {"width": 794, "height": 1123}:
+        return model
+    require(dimensions == {"width": 670, "height": 499}, "Verifica las dimensiones de la plantilla.")
+    bx, by, bw, bh = model["capas"]["base"]
+    scale = 670 / bw
+    padding = (499 - bh * scale) / 2
+    return dict(model, capas={
+        key: [(x-bx)*scale, (y-by)*scale+padding, w*scale, h*scale]
+        for key, (x, y, w, h) in model["capas"].items()
+    })
+
+
 def operations(record, page, photo, base=None):
     """Match using geometry, never historic names or a layer's position in a list."""
-    model = CONFIG["modelos"][record["especie"]]
-    require(page.get("dimensions") == {"width": 794, "height": 1123}, "El lienzo no corresponde al modelo A4.")
+    model = page_model(record, page.get("dimensions"))
     elements = page["elements"]
     label = "Documento de Identidad " + record["especie"].capitalize()
     require(any(label in "".join(t["characters"] for t in e.get("textRegions", [])) for e in elements),
@@ -204,7 +217,7 @@ def operations(record, page, photo, base=None):
 def framing(record, page, x, y, zoom):
     """Express the same focal adjustment relative to the available overflow of both frames."""
     require(0 <= x <= 1 and 0 <= y <= 1 and 1 <= zoom <= 6, "Usar x e y de 0 a 1 y zoom de 1 a 6.")
-    model = CONFIG["modelos"][record["especie"]]
+    model = page_model(record, page.get("dimensions"))
     result = []
     for key in ("foto", "miniatura"):
         left, top, w, h = model["capas"][key]
@@ -229,7 +242,8 @@ def source_image(path, record=None):
         with pdf.PdfDocument(str(path)) as doc:
             require(len(doc) == 1, "Exportar exclusivamente una página de Canva.")
             page = doc[0]
-            require(abs(page.get_width()/page.get_height()-794/1123) < .002, "Se requiere A4 vertical sin sangrado.")
+            ratio = page.get_width()/page.get_height()
+            require(min(abs(ratio-794/1123), abs(ratio-670/499)) < .002, "Revisa el formato del PDF.")
             if record:
                 # Do not silently accept a flattened or unrelated Canva export.
                 text = page.get_textpage().get_text_bounded()
@@ -247,16 +261,22 @@ def source_image(path, record=None):
             require(src.format == "PNG" and not src.is_animated, "Exportar como PNG o PDF para impresión.")
             require(src.width * src.height <= 60000000, "Reducir el tamaño de la descarga a menos de 60 MP.")
             img = src.convert("RGBA")
-    require(abs(img.width/img.height - 794/1123) < .002, "Se requiere la hoja A4 completa.")
+    require(abs(img.width/img.height - 794/1123) < .002 or compact(img), "Se requiere la placa completa o la hoja A4.")
     return img
+
+
+def compact(img):
+    return abs(img.height - img.width * 499 / 670) <= 1.1
 
 
 def render_front(src, record):
     shape = SHAPES[SIZES[record["tamano"]]]
-    model = CONFIG["modelos"][record["especie"]]
+    tight = compact(src)
+    dims = {"width": 670, "height": 499} if tight else {"width": 794, "height": 1123}
+    model = page_model(record, dims)
     x, y, w, h = model["capas"]["interior"]
     bx, by, bw, bh = model["capas"]["base"]
-    scale = src.width / 794
+    scale = src.width / dims["width"]
     require(bw*scale*25.4 / shape["width"] >= 300, "Resolución inferior a 300 ppp. Usar el PDF para impresión o un PNG mayor.")
     def point(a, b):
         return src.getpixel((round(a*scale), round(b*scale)))
@@ -264,7 +284,7 @@ def render_front(src, record):
     def colored(px):
         return px[3] > 190 and min(px[:3]) < 185
     require(colored(point(bx+bw*.5, by+22)) and not colored(point(bx+bw*.5, by+72))
-            and not colored(point(400, 855)), "La posición o la plantilla del arte no coincide.")
+            and (tight or not colored(point(400, 855))), "La posición o la plantilla del arte no coincide.")
     color = CONFIG["colores"][record["color"]]
     sample = point(bx+bw*.5, by+22)[:3]
     rgb = tuple(bytes.fromhex(color[1:]))
@@ -395,6 +415,23 @@ def auto_reverse(folder, approved):
         return reverse(folder, png, svg, url, record["destino"])
 
 
+def photo(folder, design):
+    record = read(folder / "Pedido.json")
+    require(record.get("canva_id") == design and re.fullmatch(r"D[A-Za-z0-9_-]+", design),
+            "El ID de Canva no coincide con el pedido.")
+    raw = conexiones.canva_download(sys.stdin.readline(16384).strip())
+    require(raw.startswith(b"\x89PNG"), "Se requiere el PNG de edición de Canva.")
+    path = folder / (slug(record["nombre"]) + "-Foto.png")
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        tmp = Path(temp) / "foto.png"
+        tmp.write_bytes(raw)
+        img = source_image(tmp)
+        require(compact(img) and img.width >= 600, "Usar la imagen original de la última edición horizontal.")
+        render_front(img, record)
+        tmp.replace(path)
+    return path
+
+
 def exported_front(folder, canva, approved):
     require(approved and read(folder/"Pedido.json")["estado"] == "borrador",
             "Confirma la aprobación de este borrador antes de descargar.")
@@ -433,6 +470,9 @@ def main():
     p.add_argument("--url", required=True)
     p.add_argument("--destino", required=True)
     sub.add_parser("diagnostico")
+    p = sub.add_parser("foto")
+    p.add_argument("carpeta", type=Path)
+    p.add_argument("--diseno", required=True)
     sub.add_parser("configurar")
     sub.add_parser("estado")
     p = sub.add_parser("consultar")
@@ -445,7 +485,9 @@ def main():
     p.add_argument("--canva", required=True)
     p.add_argument("--aprobado", action="store_true")
     args = cmd.parse_args()
-    if args.cmd == "configurar":
+    if args.cmd == "foto":
+        print(photo(args.carpeta, args.diseno))
+    elif args.cmd == "configurar":
         print(conexiones.configure())
     elif args.cmd == "estado":
         print(conexiones.check())

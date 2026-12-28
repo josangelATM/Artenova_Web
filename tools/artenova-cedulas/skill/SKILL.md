@@ -35,11 +35,11 @@ Muestra una vista previa por mascota, el resumen de datos, tamaño, color y, si 
 
 ## Entregar
 
-Tras guardar la copia aprobada, genera la foto según la sección Foto de references/canva.md. Verifica que la imagen muestre el pedido aprobado y entrégala directamente junto con el enlace de Canva. Si solo se pidió la imagen, termina aquí.
+Usa el PNG de 600 px generado en la última edición según la sección Foto de references/canva.md. Consérvalo antes de guardar la copia. Verifica que la imagen muestre el pedido aprobado y entrégala directamente junto con el enlace de Canva. Si solo se pidió la imagen, termina aquí.
 
 ## Taller solo si se solicita
 
-1. Para imprimir o cortar, usa la exportación de alta resolución de la sección Taller en references/canva.md. No uses el PNG de vista previa para fabricar.
+1. Para imprimir o cortar, procesa la foto de 600 px de la edición aprobada según la sección Taller en references/canva.md. No pidas un PDF. Nunca amplíes imágenes pequeñas para simular la resolución requerida.
 2. Solo si lleva QR y está aprobado, sigue [la API de placas](references/qr.md). Si falla el reverso entrega el frente e indica qué queda pendiente. No crees registros de ensayo en producción.
 3. Entrega el enlace editable, el PNG de cliente y la carpeta con frente y, cuando corresponda, reverso PNG/SVG. Indica los milímetros de Pedido.json. Para Silhouette imprimir el arte a escala 100 %, ocultar el grupo de corte en la impresión y seleccionar solo contorno y orificio para cortar. Verificar una muestra física antes de una tirada. No envíes mensajes ni archivos a clientes.
 4. Los archivos del pedido y las fotos quedan fuera de la carpeta de instalación. Si no se especifica otra ruta usa la carpeta Artenova-Cedulas del perfil de Windows. No incluyas historiales, enlaces con autorización temporal ni credenciales en paquetes compartidos.

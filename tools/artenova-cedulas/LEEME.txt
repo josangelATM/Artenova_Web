@@ -1,5 +1,5 @@
 ARTENOVA  /  Cédulas de mascotas
-Versión 2.0.1  ·  Windows 10 y 11 de 64 bits
+Versión 2.1.0  ·  Windows 10 y 11 de 64 bits
 
 CONFIGURACIÓN INICIAL EN CADA PC
 
@@ -21,10 +21,9 @@ CONFIGURACIÓN INICIAL EN CADA PC
    %USERPROFILE%\.agents\skills\artenova-cedulas\ para reintentar.
    No compartas contraseñas, tokens ni enlaces de descarga en el chat.
 
-La autorización de Canva y la disponibilidad de export-design se
-comprueban por separado. Si Codex no recibe esa herramienta, la descarga
-automática queda pendiente. Un PDF de impresión que ya tengas sirve
-para completar el frente desde el archivo original.
+El diseño horizontal permite obtener la foto sin descargar un PDF.
+Usa el PNG de edición de 600 × 447 y conserva los archivos del pedido.
+
 PRIMER PEDIDO
 
 Adjunta la foto y escribe, por ejemplo,
