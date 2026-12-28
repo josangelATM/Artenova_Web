@@ -391,6 +391,12 @@ model SiteSettings {
   updatedAt   DateTime @updatedAt
 }
 
+model CedulaCanva {
+  id        String   @id
+  encrypted String
+  updatedAt DateTime @updatedAt
+}
+
 model CedulaAccess {
   id        Int      @id
   digest    String

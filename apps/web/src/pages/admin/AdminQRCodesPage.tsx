@@ -8,6 +8,7 @@ import { api } from "../../lib/api";
 import { AdminDataGrid, AdminListToolbar, adminViewEditColumns } from "./adminCrudUi";
 import { AdminPageHeader, StatusChip } from "./adminUi";
 import { CedulaAccessDialog } from "./CedulaAccessDialog";
+import { CanvaSettingsDialog } from "./CanvaSettingsDialog";
 
 const qrTypeLabels: Record<QRCode["type"], string> = {
   url: "URL",
@@ -127,6 +128,7 @@ export function AdminQRCodesPage() {
         subtitle="Gestiona códigos QR dinámicos independientes del catálogo y revisa su actividad básica."
         action={(
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <CanvaSettingsDialog />
             <CedulaAccessDialog />
             <Button component={RouterLink} to="/admin/qrs/nuevo" variant="contained" startIcon={<Plus size={18} />}>
               Nuevo QR

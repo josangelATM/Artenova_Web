@@ -1,6 +1,59 @@
 import { once } from "node:events";
-import { randomBytes } from "node:crypto";
-import { expect, it } from "vitest";
+import { createHash, randomBytes } from "node:crypto";
+import { expect, it, vi } from "vitest";
+
+async function canvaFlow(base: string, headers: Record<string, string>, auth: Record<string, string>) {
+  const admin = base + "/admin/cedulas/canva";
+  const api = base + "/v1/cedulas/canva";
+  const post = (path: string, body: object, h = auth) => fetch(path, { method: "POST", headers: h, body: JSON.stringify(body) });
+  const native = globalThis.fetch;
+  const calls: { path: string; body: string }[] = [];
+  const mock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const path = String(url);
+    if (!path.startsWith("https://api.canva.com/rest/v1/")) return native(url, init);
+    const body = String(init?.body ?? "");
+    calls.push({ path, body });
+    if (path.endsWith("/oauth/token")) {
+      const refresh = body.includes("grant_type=refresh_token");
+      return Response.json({ access_token: "test-access", refresh_token: refresh ? "next" : "first", expires_in: refresh ? 3600 : 5 });
+    }
+    return Response.json({ job: path.endsWith("/exports")
+      ? { id: "job1", status: "in_progress" }
+      : { id: "job1", status: "success", urls: ["https://export-download.canva.com/demo.pdf"] } });
+  });
+  try {
+    expect((await post(api + "/inicio", {})).status).toBe(503);
+    expect((await post(admin, {}, auth)).status).toBe(401);
+    const settings = { clientId: "test-id", secret: "test-secret" };
+    expect((await post(admin, settings, headers)).status).toBe(204);
+    const stored = await fetch(admin, { headers }).then(r => r.json());
+    expect(stored.configurada).toBe(true);
+    expect(stored.secret).toBeUndefined();
+    const start = await post(api + "/inicio", {}).then(r => r.json());
+    const params = new URL(start.url).searchParams;
+    expect(params.get("scope")).toBe("design:content:read");
+    expect(params.get("redirect_uri")).toBe(stored.retorno);
+    const callback = base + "/canva/retorno?code=example&state=";
+    expect((await fetch(callback + "wrong")).status).toBe(400);
+    const url = callback + params.get("state");
+    const pin = (await fetch(url).then(r => r.text())).split("\n").pop();
+    expect((await fetch(url)).status).toBe(400);
+    const connect = () => post(api + "/conectar", { id: start.id, pin });
+    const device = await connect().then(r => r.json());
+    expect((await connect()).status).toBe(412);
+    const verifier = new URLSearchParams(calls[0]!.body).get("code_verifier")!;
+    expect(createHash("sha256").update(verifier).digest("base64url")).toBe(params.get("code_challenge"));
+    const pc = { ...auth, "X-Artenova-Canva": device.dispositivo };
+    const data = { design: "DAHtest0123", formato: "pdf" };
+    expect((await post(api + "/exportar", data)).status).toBe(412);
+    expect(await post(api + "/exportar", data, pc).then(r => r.json())).toEqual({ job: "job1" });
+    expect(calls[1]!.body).toContain("refresh_token=first");
+    expect(JSON.parse(calls[2]!.body)).toEqual({ design_id: data.design, format: { type: "pdf" } });
+    expect(await post(api + "/exportar", { job: "job1" }, pc).then(r => r.json())).toEqual({ url: "https://export-download.canva.com/demo.pdf" });
+    expect((await fetch(admin, { method: "DELETE", headers })).status).toBe(204);
+    expect((await post(api + "/exportar", data, pc)).status).toBe(412);
+  } finally { mock.mockRestore(); }
+}
 
 // Opt-in, disposable local DB only. Never rotate a real access key from the test suite.
 it.skipIf(process.env.CEDULAS_TEST_DB !== "1")("issues a revocable key and reuses the same QR across PCs", async () => {
@@ -11,6 +64,8 @@ it.skipIf(process.env.CEDULAS_TEST_DB !== "1")("issues a revocable key and reuse
   const { createApp } = await import("../app");
   const { signAdminToken } = await import("../middleware/auth");
   expect(await prisma.cedulaAccess.count()).toBe(0);
+  expect(await prisma.cedulaCanva.count()).toBe(0);
+  vi.stubEnv("CEDULAS_CANVA_KEY", randomBytes(32).toString("base64"));
   const app = createApp().listen(0, "127.0.0.1");
   await once(app, "listening");
   const address = app.address();
@@ -33,6 +88,7 @@ it.skipIf(process.env.CEDULAS_TEST_DB !== "1")("issues a revocable key and reuse
     expect((await fetch(api + "/estado", { headers })).status).toBe(401);
     const token = await rotate();
     const auth = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+    await canvaFlow(base, headers, auth);
     const get = (path: string) => fetch(api + path, { headers: auth });
     const post = (data: object) => fetch(api + "/qrs", { method: "POST", headers: auth, body: JSON.stringify(data) });
     expect((await fetch(admin, { headers }).then(r => r.json())).token).toBeUndefined();
@@ -63,6 +119,8 @@ it.skipIf(process.env.CEDULAS_TEST_DB !== "1")("issues a revocable key and reuse
     app.close();
     await prisma.qRCode.deleteMany({ where: { cedulaRef: referencia } });
     await prisma.cedulaAccess.deleteMany();
+    await prisma.cedulaCanva.deleteMany();
+    vi.unstubAllEnvs();
     await prisma.$disconnect();
   }
 }, 30000);

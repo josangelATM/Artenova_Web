@@ -223,6 +223,10 @@ export const api = {
     request<Order>(`/api/admin/orders/${id}/payments`, { method: "POST", body: JSON.stringify(input) }),
   updateAdminOrderStatus: (id: string, input: UpdateAdminOrderStatusInput) =>
     request<Order>(`/api/admin/orders/${id}/status`, { method: "PUT", body: JSON.stringify(input) }),
+  canvaSettings: () => request<{ configurada: boolean; retorno: string }>("/api/admin/cedulas/canva"),
+  saveCanvaSettings: (clientId: string, secret: string) =>
+    request<void>("/api/admin/cedulas/canva", { method: "POST", body: JSON.stringify({ clientId, secret }) }),
+  removeCanvaSettings: () => request<void>("/api/admin/cedulas/canva", { method: "DELETE" }),
   cedulaAccess: () => request<{ activo: boolean; actualizado: string | null }>("/api/admin/cedulas/token"),
   rotateCedulaToken: () => request<{ activo: boolean; actualizado: string; token: string }>(
     "/api/admin/cedulas/token", { method: "POST", body: "{}" }),

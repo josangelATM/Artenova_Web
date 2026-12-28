@@ -10,6 +10,7 @@ import { renderQrPlatePng, renderQrPlateSvg } from "../lib/qrPlate";
 import { qrCodePayload } from "../lib/serialize";
 import { requireAdmin } from "../middleware/auth";
 import { createQRCode } from "../services/createQRCode";
+import { canvaAdmin, canvaDevice } from "./cedulaCanva";
 
 export const adminCedulasRouter = Router();
 export const cedulasRouter = Router();
@@ -24,6 +25,7 @@ for (const router of [adminCedulasRouter, cedulasRouter]) {
 }
 
 adminCedulasRouter.use(requireAdmin);
+adminCedulasRouter.use("/canva", canvaAdmin);
 adminCedulasRouter.get("/token", async (_req, res) => {
   const access = await prisma.cedulaAccess.findUnique({ where: singleton, select: { updatedAt: true } });
   res.json({ activo: !!access, actualizado: access?.updatedAt ?? null });
@@ -54,6 +56,7 @@ cedulasRouter.use(async (req, res, next) => {
 });
 
 cedulasRouter.get("/estado", (_req, res) => res.json({ ok: true, version: 1 }));
+cedulasRouter.use("/canva", canvaDevice);
 
 const reference = z.string().regex(/^[A-F0-9]{10}$/);
 const lookup = z.union([reference, z.string().regex(/^token-[a-z0-9]{10}$/)]);

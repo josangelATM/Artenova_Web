@@ -9,6 +9,7 @@ import { catalogRouter } from "./routes/catalog";
 import { ordersRouter } from "./routes/orders";
 import { adminQrRouter, qrRouter } from "./routes/qrs";
 import { cedulasRouter, adminCedulasRouter } from "./routes/cedulas";
+import { canvaReturn } from "./routes/cedulaCanva";
 import { seoRouter } from "./routes/seo";
 import { errorHandler } from "./middleware/errors";
 
@@ -71,6 +72,7 @@ export function createApp() {
   app.use("/api/orders", ordersRouter);
   app.use("/api/qrs", qrRouter);
   app.use("/api/v1/cedulas", cedulasRouter);
+  app.get("/api/canva/retorno", canvaReturn);
   app.use("/api/admin/cedulas", adminCedulasRouter);
   app.use("/api/admin/qrs", adminQrRouter);
   app.use("/api/admin", adminRouter);
