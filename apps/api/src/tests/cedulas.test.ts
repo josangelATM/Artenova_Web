@@ -98,18 +98,62 @@ it.skipIf(process.env.CEDULAS_TEST_DB !== "1")("issues a revocable key and reuse
     expect((await post({ ...order, type: "url" })).status).toBe(400);
     const path = "/qrs/" + referencia;
     expect((await get(path)).status).toBe(404);
+    const another = randomBytes(5).toString("hex").toUpperCase();
+    try {
+      const custom = await post({ ...order, referencia: another, datos_contacto: "José\r\nTía Ana",
+        color_reverso: "#123b91", fondo_transparente: true });
+      expect(custom.status).toBe(201);
+      expect(await custom.json()).toMatchObject({ destino: order.destino,
+        placa: { contactText: "José\nTía Ana", backgroundColor: "#123B91", transparentBackground: true } });
+    } finally {
+      await prisma.qRCode.deleteMany({ where: { cedulaRef: another } });
+    }
     const pair = await Promise.all([post(order), post(order)]);
     expect(pair.map(r => r.status).sort()).toEqual([200, 201]);
     const qr = await pair[0].json();
     expect(qr).toEqual(await pair[1].json());
     expect(qr.destino).toBe(order.destino);
+    expect(qr.placa.transparentBackground).toBe(false);
+    expect(qr.placa.contactText).toBe("6000-0000");
+    for (const datos_contacto of ["  ", "a".repeat(201)]) {
+      expect((await post({ ...order, datos_contacto })).status).toBe(400);
+    }
     expect((await post({ ...order, tamano: "small" })).status).toBe(409);
     expect(await get(path).then(r => r.json())).toEqual(qr);
     expect(await get("/qrs/token-" + qr.url_qr.split("/").pop()).then(r => r.json())).toEqual(qr);
     expect((await get(path + "/plate.svg").then(r => r.text()))).toContain("6000-0000");
     expect((await get(path + "/plate.png")).headers.get("content-type")).toBe("image/png");
+    const legacyPath = "/qrs/token-" + qr.url_qr.split("/").pop();
+    const edit = { revision: qr.revision, url_qr: qr.url_qr, destino: qr.destino,
+      datos_contacto: "Mamá & papá\n6000-1234\n\nPanamá Oeste", color_reverso: "#D73360" };
+    const patch = (key: string, body: object) => fetch(api + key + "/placa", {
+      method: "PATCH", headers: auth, body: JSON.stringify(body),
+    });
+    expect((await patch(path, { ...edit, destino: "https://wa.me/50760000001" })).status).toBe(409);
+    expect((await patch(path, { ...edit, url_qr: qr.url_qr + "0" })).status).toBe(409);
+    expect((await patch(path, { ...edit, tamano: "large" })).status).toBe(400);
+    const saved = await patch(path, edit).then(r => r.json());
+    expect(saved).toMatchObject({ url_qr: qr.url_qr, destino: qr.destino,
+      placa: { contactText: edit.datos_contacto, backgroundColor: "#D73360", transparentBackground: false } });
+    expect((await patch(path, edit)).status).toBe(409);
+    expect((await get(path + "/plate.png?revision=" + qr.revision)).status).toBe(409);
+    const svg = await get(path + "/plate.svg?revision=" + saved.revision).then(r => r.text());
+    expect(svg).toContain("Mamá &amp; papá&#10;6000-1234&#10;&#10;Panamá Oeste");
+    expect(svg).toContain('data-part="background"');
+    const legacy = await prisma.qRCode.update({ where: { cedulaRef: referencia },
+      data: { cedulaRef: null, scanCount: 5 } });
+    try {
+      const updated = await patch(legacyPath, { ...edit, revision: saved.revision, fondo_transparente: true }).then(r => r.json());
+      expect(updated.placa.transparentBackground).toBe(true);
+      expect((await get(legacyPath + "/plate.svg").then(r => r.text()))).toContain('data-part="border"');
+      const original = await prisma.qRCode.findUniqueOrThrow({ where: { id: legacy.id } });
+      expect(original).toMatchObject({ token: legacy.token, scanCount: 5, destinationConfig: legacy.destinationConfig });
+    } finally {
+      await prisma.qRCode.update({ where: { id: legacy.id }, data: { cedulaRef: referencia } });
+    }
     const row = await prisma.qRCode.update({ where: { cedulaRef: referencia }, data: { status: "inactive" } });
-    expect(row.scanCount).toBe(0);
+    expect(row.scanCount).toBe(5);
+    expect((await patch(path, edit)).status).toBe(409);
     expect((await get(path + "/plate.png")).status).toBe(409);
     const next = await rotate();
     expect((await get("/estado")).status).toBe(401);

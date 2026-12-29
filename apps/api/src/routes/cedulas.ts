@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { Router, type Response } from "express";
-import type { QRCode } from "@prisma/client";
+import type { Prisma, QRCode } from "@prisma/client";
 import { z } from "zod";
 import { adminQRCodeInputSchema } from "@artenova/shared";
 import { prisma } from "../lib/prisma";
@@ -60,8 +60,21 @@ cedulasRouter.use("/canva", canvaDevice);
 
 const reference = z.string().regex(/^[A-F0-9]{10}$/);
 const lookup = z.union([reference, z.string().regex(/^token-[a-z0-9]{10}$/)]);
+const plateFields = {
+  datos_contacto: z.string().transform(value => value.replace(/\r\n?/g, "\n"))
+    .pipe(z.string().max(200).refine(value => !!value.trim() && !/[\p{Cc}]/u.test(value.replace(/\n/g, "")))).optional(),
+  color_reverso: z.string().regex(/^#[0-9a-fA-F]{6}$/).transform(value => value.toUpperCase()).optional(),
+  fondo_transparente: z.boolean().optional(),
+};
+const changeSchema = z.strictObject({
+  revision: z.string().regex(/^[0-9a-f]{64}$/),
+  url_qr: z.string().url(),
+  destino: z.string().url(),
+  ...plateFields,
+}).refine(data => data.datos_contacto !== undefined || data.color_reverso !== undefined || data.fondo_transparente !== undefined);
 const phone = z.string().regex(/^(?:[0-9]{4}-[0-9]{4}|\+(?:507[0-9]{8}|(?!507)[1-9][0-9]{8,14}))$/);
 const orderSchema = z.strictObject({
+  ...plateFields,
   referencia: reference,
   nombre: z.string().trim().min(1).max(90).regex(/^[^\p{Cc}]+$/u),
   telefonos: z.array(phone).min(1).max(2),
@@ -88,7 +101,9 @@ function plateData(row: QRCode | null, res: Response) {
     res.status(409).json({ message: "El QR está inactivo." });
     return;
   }
-  return { referencia: qr.cedulaRef, url_qr: qr.publicUrl, destino: qr.resolvedTarget, placa: plate };
+  // Scans change updatedAt but do not invalidate an approved plate edit.
+  const revision = digest(JSON.stringify([qr.token, qr.destinationConfig, plate])).toString("hex");
+  return { referencia: qr.cedulaRef, url_qr: qr.publicUrl, destino: qr.resolvedTarget, placa: plate, revision };
 }
 
 cedulasRouter.post("/qrs", async (req, res) => {
@@ -99,8 +114,9 @@ cedulasRouter.post("/qrs", async (req, res) => {
     destinationConfig: { phone: order.destino.slice("https://wa.me/".length) },
     designConfig: { plateConfig: {
       message: "Si estoy perdido por favor escanear el código o llamar a:",
-      contactText: order.telefonos.join("\n"), size: order.tamano,
-      foregroundColor: "#FFFFFF", transparentBackground: true,
+      contactText: order.datos_contacto ?? order.telefonos.join("\n"), size: order.tamano,
+      foregroundColor: "#FFFFFF", backgroundColor: order.color_reverso ?? "#40A3BE",
+      transparentBackground: order.fondo_transparente ?? false,
     } },
   });
   let row = await findPlate(order.referencia);
@@ -129,10 +145,41 @@ cedulasRouter.get("/qrs/:referencia", async (req, res) => {
   if (data) res.json(data);
 });
 
+cedulasRouter.patch("/qrs/:referencia/placa", async (req, res) => {
+  const change = changeSchema.parse(req.body);
+  const row = await findPlate(lookup.parse(req.params.referencia));
+  const current = plateData(row, res);
+  if (!row || !current) return;
+  const conflict = () => res.status(409).json({ message: "La placa cambió. Vuelve a consultar el QR y revisa los datos." });
+  if (change.revision !== current.revision || change.url_qr !== current.url_qr || change.destino !== current.destino) {
+    return conflict();
+  }
+  const plate = {
+    ...current.placa,
+    contactText: change.datos_contacto ?? current.placa.contactText,
+    backgroundColor: change.color_reverso ?? current.placa.backgroundColor,
+    transparentBackground: change.fondo_transparente ?? current.placa.transparentBackground,
+  };
+  const design = row.designConfig as Prisma.JsonObject;
+  const [saved] = await prisma.qRCode.updateManyAndReturn({
+    where: {
+      id: row.id, token: row.token, status: "active", type: "whatsapp",
+      destinationConfig: { equals: row.destinationConfig as Prisma.JsonObject },
+      designConfig: { equals: design },
+    },
+    data: { designConfig: { ...design, plateConfig: plate } },
+  });
+  if (!saved) return conflict();
+  res.json(plateData(saved, res));
+});
+
 for (const format of ["svg", "png"] as const) {
   cedulasRouter.get("/qrs/:referencia/plate." + format, async (req, res) => {
     const data = plateData(await findPlate(lookup.parse(req.params.referencia)), res);
     if (!data) return;
+    if (req.query.revision !== undefined && req.query.revision !== data.revision) {
+      return res.status(409).json({ message: "La placa cambió durante la descarga." });
+    }
     const file = format === "svg" ? renderQrPlateSvg(data.url_qr, data.placa)
       : await renderQrPlatePng(data.url_qr, data.placa);
     res.type(format === "svg" ? "image/svg+xml" : "image/png").send(file);

@@ -73,7 +73,9 @@ function contactPaths(contactText: string) {
     16.1616 / blockHeight,
     ...runs.map((run) => 21.2157 / Math.max(1, run.bbox.width)));
   const firstBaseline = columnTop + (16.1616 - blockHeight * scale) / 2 + ascent * scale;
-  return `<g data-part="contacts" aria-label="${escapeXml(contactText)}">${lines.map((line, index) => line.trim()
+  // XML parsers collapse literal attribute line breaks into spaces.
+  const label = escapeXml(contactText).replace(/\r\n?|\n/g, "&#10;");
+  return `<g data-part="contacts" aria-label="${label}">${lines.map((line, index) => line.trim()
     ? textPath(line, normalizedX(165.03605), firstBaseline + index * step * scale, scale * font.unitsPerEm, 21.2157, scale) : ""
   ).join("")}</g>`;
 }
