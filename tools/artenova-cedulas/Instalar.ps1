@@ -34,6 +34,39 @@ try {
 }
 Write-Output "Skill instalada en $destino"
 if ($backup) { Write-Output "Respaldo anterior en $backup" }
+# El instalador normal no contiene acceso. El paquete privado puede incluirlo junto al instalador.
+$acceso = Join-Path $PSScriptRoot 'Acceso-Artenova.dat'
+if (!$SinConfigurar -and (Test-Path -LiteralPath $acceso -PathType Leaf)) {
+    Add-Type -AssemblyName System.Security
+    $local = if ($PSBoundParameters.ContainsKey("Perfil")) { Join-Path $perfilRaiz 'AppData\Local' } else { $env:LOCALAPPDATA }
+    $dir = Join-Path $local 'Artenova\Cedulas'
+    $path = Join-Path $dir 'acceso.dpapi'
+    if (!(Test-Path -LiteralPath $path)) {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $raw = [IO.File]::ReadAllBytes($acceso)
+        try {
+            $encrypted = [Security.Cryptography.ProtectedData]::Protect($raw, $null, 'CurrentUser')
+        } finally { [Array]::Clear($raw, 0, $raw.Length) }
+        $previous = $env:LOCALAPPDATA
+        $temp = Join-Path $local ([IO.Path]::GetRandomFileName())
+        $checkDir = Join-Path $temp 'Artenova\Cedulas'
+        New-Item -ItemType Directory -Path $checkDir -Force | Out-Null
+        $testKey = Join-Path $checkDir 'acceso.dpapi'
+        try {
+            [IO.File]::WriteAllBytes($testKey, $encrypted)
+            $env:LOCALAPPDATA = $temp
+            & "$destino\bin\Cedulas.exe" estado
+            if ($LASTEXITCODE -ne 0) { throw 'No se pudo validar el acceso. Comprueba la conexion y vuelve a instalar.' }
+            [IO.File]::Move($testKey, $path)
+        } finally {
+            $env:LOCALAPPDATA = $previous
+            if (Test-Path -LiteralPath $testKey) { Remove-Item -LiteralPath $testKey }
+            [IO.Directory]::Delete($checkDir)
+            [IO.Directory]::Delete((Join-Path $temp 'Artenova'))
+            [IO.Directory]::Delete($temp)
+        }
+    }
+}
 if (!$SinConfigurar -and !$PSBoundParameters.ContainsKey("Perfil")) {
     & "$destino\Configurar.ps1"
 }

@@ -14,7 +14,7 @@ import zipfile
 from exportador import SHAPES
 
 HERE = Path(__file__).parent.resolve()
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 
 def package(args, work):

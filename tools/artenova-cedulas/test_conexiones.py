@@ -69,11 +69,12 @@ class Connections(unittest.TestCase):
         web = Path(os.environ["ARTENOVA_TEST_QR"])
         path = self.path / "example.png"
         fixture(ORDER).save(path)
+        app.write(self.folder/"Pedido.json", dict(self.record, fondo_transparente=True))
         app.front(self.folder, path, LINK, True)
         ref = self.record["referencia"]
-        result = dict(referencia=ref, url_qr=CODE, destino=self.record["destino"],
+        result = dict(revision="a"*64, referencia=ref, url_qr=CODE, destino=self.record["destino"],
                       placa=dict(size="medium", contactText="\n".join(ORDER["telefonos"]),
-                                 transparentBackground=True, message=net.MESSAGE, foregroundColor="#FFFFFF"))
+                                 transparentBackground=True, backgroundColor="#123B91", message=net.MESSAGE, foregroundColor="#FFFFFF"))
         with patch("conexiones.request", side_effect=[result, TimeoutError()]) as call:
             with self.assertRaises(TimeoutError):
                 app.auto_reverse(self.folder, True)
@@ -87,3 +88,24 @@ class Connections(unittest.TestCase):
             self.assertEqual(app.auto_reverse(self.folder, True), "listo")
             self.assertEqual(call.call_args_list[0].args, ("/qrs/" + ref,))
             self.assertTrue(all(len(c.args) == 1 for c in call.call_args_list))
+
+    def test_edit(self):
+        key = "token-demo000001"
+        identity = dict(url_qr=CODE, destino=self.record["destino"])
+        data = dict(identity, datos_contacto="José\r\n6000-1234", color_reverso="verde")
+        result = dict(identity, revision="a"*64, referencia=None,
+                      placa=dict(size="medium", contactText="Ana", transparentBackground=False,
+                                 backgroundColor="#123B91", foregroundColor="#FFFFFF"))
+        with patch("conexiones.request", return_value=result) as call, patch("exportador.download_reverse"):
+            preview = app.edit_reverse(key, data, self.path)
+            self.assertEqual(preview["propuesto"]["datos_contacto"], "José\n6000-1234")
+            for bad in [dict(data, destino="bad"),dict(data, tamano="small"),dict(data, datos_contacto="Otro")]:
+                with self.assertRaises(ValueError):
+                    app.edit_reverse(key, bad, self.path, preview["codigo"])
+            app.edit_reverse(key, identity, self.path, reprint=True)
+            self.assertTrue(all(len(c.args) == 1 for c in call.call_args_list))
+            saved = dict(result, placa=dict(result["placa"], contactText="José\n6000-1234", backgroundColor="#369B40"))
+            call.side_effect = [result, saved]
+            app.edit_reverse(key, data, self.path, preview["codigo"])
+            self.assertEqual(call.call_args.kwargs["method"], "PATCH")
+            self.assertNotIn("fondo_transparente", call.call_args.args[1])

@@ -42,6 +42,34 @@ class Tests(unittest.TestCase):
                 app.normalize(dict(ORDER, **changes))
         self.assertNotEqual(app.prepare(ORDER, self.out), app.prepare(ORDER, self.out))
 
+    def test_contacts(self):
+        d = app.normalize(ORDER)
+        self.assertFalse(d["fondo_transparente"])
+        self.assertEqual(d["color_reverso"], "#123B91")
+        self.assertEqual(d["datos_contacto"], "\n".join(ORDER["telefonos"]))
+        for bad in [dict(datos_contacto=" "), dict(datos_contacto="á"*201), dict(color_reverso="ocre"),
+                    dict(datos_contacto="x\x00"), dict(fondo_transparente="false")]:
+            with self.assertRaises(ValueError):
+                app.normalize(dict(ORDER, **bad))
+        legacy = app.normalize(dict(ORDER, referencia_origen="ABCD", url_qr=CODE))
+        self.assertNotIn("fondo_transparente", legacy)
+
+    @unittest.skipUnless(os.environ.get("ARTENOVA_TEST_QR"), "requiere muestras de la web")
+    def test_solid(self):
+        web = Path(os.environ["ARTENOVA_TEST_QR"])
+        for size, key in app.SIZES.items():
+            for color, hex_code in app.CONFIG["colores"].items():
+                with self.subTest(size=size, color=color):
+                    d = dict(ORDER, color=color, tamano=size, datos_contacto="José & Ana\r\n6000-1234\n\n<Panamá>")
+                    folder = app.prepare(d, self.out)
+                    path = folder/"Pedido.json"
+                    data = app.read(path)
+                    data.update(estado="pendiente_qr", ppp=round(1800*25.4/app.SHAPES[key]["width"]))
+                    app.write(path, data)
+                    base = web/(key+hex_code)
+                    self.assertEqual(app.reverse(folder, base.with_suffix(".png"), base.with_suffix(".svg"),
+                                                 CODE, "https://wa.me/50760000000"), "listo")
+
     def test_previous_qr(self):
         with self.assertRaisesRegex(ValueError, "URL pública anterior"):
             app.prepare(dict(ORDER, referencia_origen="ABCD"), self.out)
@@ -80,6 +108,32 @@ class Tests(unittest.TestCase):
             elements.append(elements[0])
             with self.assertRaises(ValueError):
                 app.operations(d,page,"retrato","molde")
+
+    def test_alignment(self):
+        for species in app.CONFIG["modelos"]:
+            record = app.normalize(dict(ORDER, especie=species))
+            dims = {"width":670, "height":499}
+            layers = app.page_model(record, dims)["capas"]
+            def label(text, x, y):
+                return dict(type="text", textRegions=[dict(characters=text)], left=x, top=y, width=75, height=20)
+            elements = [label("NOMBRE:",210,250), label("RAZA:",400,318),
+                        label("Documento de Identidad "+species.capitalize(), 200, 150),
+                        dict(type="rect", top=440, left=28, height=26, width=26, fill={"media":{"type":"image"}}),
+                        dict(type="rect", top=420, left=28, height=29, width=29, fill={})]
+            for key in ("nombre","raza","telefonos"):
+                x,y,w,h = layers[key]
+                elements.append(dict(type="text", left=x, top=y, width=w, height=h, locator_id=key))
+            original = dict(dimensions=dims, elements=elements)
+            changed = dict(dimensions=dims, elements=[dict(e) for e in reversed(elements)])
+            changed["elements"][0]["height"] = 30
+            changed["elements"][2]["height"] = 66
+            title, breed, phone = app.alignment(record, original, changed)
+            self.assertEqual([title["locator_id"],breed["locator_id"],phone["locator_id"]],
+                             ["nombre","raza","telefonos"])
+            self.assertEqual(title["top"], 177)
+            self.assertEqual(title["left"], layers["nombre"][0])
+            self.assertEqual(breed["left"], 475)
+            self.assertEqual(phone["top"], 438)
 
     def test_compact(self):
         for species in ("canina", "felina"):
@@ -143,7 +197,7 @@ class Tests(unittest.TestCase):
         web = Path(os.environ["ARTENOVA_TEST_QR"])
         for size,key in app.SIZES.items():
             for color in app.CONFIG["colores"]:
-                d = dict(ORDER, color=color, tamano=size)
+                d = dict(ORDER, color=color, tamano=size, fondo_transparente=True)
                 folder = app.prepare(d,self.out)
                 path = self.out / "test.png"
                 fixture(d).save(path)

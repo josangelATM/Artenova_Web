@@ -90,16 +90,17 @@ def receive(req, mime, limit):
         raise ValueError("Conexión interrumpida. Reanuda el mismo pedido con su referencia.") from None
 
 
-def request(route, data=None, token=None):
+def request(route, data=None, token=None, *, method=None):
     token = token if token is not None else access_key()
     if not TOKEN.fullmatch(token):
         raise ValueError("Formato del token de cédulas inválido.")
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
-               "User-Agent": "Artenova-Cedulas/2.0 (Windows; +https://artenovapty.com)"}
+               "User-Agent": "Artenova-Cedulas/2.2 (Windows; +https://artenovapty.com)"}
     body = json.dumps(data).encode() if data is not None else None
-    req = Request(API + route, data=body, headers=headers)
-    if route.endswith((".png", ".svg")):
-        return receive(req, {"image/png" if route.endswith(".png") else "image/svg+xml"}, 5_000_000)
+    req = Request(API + route, data=body, headers=headers, method=method)
+    path = route.split("?", 1)[0]
+    if path.endswith((".png", ".svg")):
+        return receive(req, {"image/png" if path.endswith(".png") else "image/svg+xml"}, 5_000_000)
     return json.loads(receive(req, {"application/json"}, 100_000))
 
 
@@ -120,21 +121,31 @@ def plate(record, size):
     if "referencia_origen" in record or "url_qr" in record:
         # Reprints cannot create a second QR, even when no local order folder exists.
         key = record.get("referencia_origen", key)
-        if not re.fullmatch(r"[0-9A-F]{10}", key):
+        if not re.fullmatch(r"[0-9A-F]{10}", key) or key == record["url_qr"].rsplit("/", 1)[1]:
             key = "token-" + record["url_qr"].rsplit("/", 1)[1]
         result = lookup(key)
     else:
         body = {k: record[k] for k in ("referencia", "nombre", "telefonos", "destino")}
-        result = request("/qrs", dict(body, tamano=size))
+        result = request("/qrs", dict(body, tamano=size, datos_contacto=record["datos_contacto"],
+                                     color_reverso=record["color_reverso"], fondo_transparente=record["fondo_transparente"]))
     config = result["placa"]
     if (not REF.fullmatch(key) or (not key.startswith("token-") and result["referencia"] != key)
             or result["destino"] != record["destino"] or config["size"] != size
-            or config["contactText"] != "\n".join(record["telefonos"]) or config["message"] != MESSAGE
-            or config["foregroundColor"].upper() != "#FFFFFF" or config["transparentBackground"] is not True
+            or ("datos_contacto" in record and record["datos_contacto"] != config["contactText"].replace("\r\n", "\n").replace("\r", "\n"))
+            or ("color_reverso" in record and record["color_reverso"] != config["backgroundColor"].upper())
+            or ("fondo_transparente" in record and record["fondo_transparente"] != config["transparentBackground"])
+            or ("url_qr" not in record and (config["message"] != MESSAGE or config["foregroundColor"].upper() != "#FFFFFF"))
             or not re.fullmatch(r"https://artenovapty\.com/q/[a-z0-9]{10}", result["url_qr"])
             or record.get("url_qr", result["url_qr"]) != result["url_qr"]):
         raise ValueError("La placa registrada no coincide con los datos aprobados. Revisar la referencia.")
-    return key, result["url_qr"]
+    return key, result
+
+
+def edit_plate(key, original, changes):
+    if not REF.fullmatch(key) or not changes or not changes.keys() <= {"datos_contacto", "color_reverso", "fondo_transparente"}:
+        raise ValueError("Revisa los cambios del reverso.")
+    body = {k: original[k] for k in ("url_qr", "destino", "revision")}
+    return request("/qrs/" + key + "/placa", {**body, **changes}, method="PATCH")
 
 
 def canva_download(url):

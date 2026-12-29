@@ -1,18 +1,19 @@
 ARTENOVA  /  Cédulas de mascotas
-Versión 2.1.0  ·  Windows 10 y 11 de 64 bits
+Versión 2.2.0  ·  Windows 10 y 11 de 64 bits
 
 CONFIGURACIÓN INICIAL EN CADA PC
 
 1. Instala Codex con su CLI y conecta el complemento Canva con la cuenta
    que tiene acceso a las plantillas de Artenova.
-2. En la administración de Artenova ve a QR > Acceso a cédulas.
+2. Si el paquete es PRIVADO, el acceso viene incluido. Pasa al paso 3.
+   En los demás casos, en la administración de Artenova ve a QR > Acceso a cédulas.
    Si ya tienes un token activo, consérvalo. Solo si aún no tienes acceso,
    genera un solo token y guárdalo en tu gestor de contraseñas.
    Usa el mismo en ambas PC. Renovarlo invalida el anterior en las dos.
    Para verlo en privado en la PC configurada, ejecuta Token-segunda-PC.cmd
    desde %USERPROFILE%\.agents\skills\artenova-cedulas\ en esa PC.
 3. Extrae el ZIP completo y abre Instalar.cmd con tu usuario habitual.
-   Pega el token cuando aparezca el campo oculto. Enter permite omitirlo.
+   Si no hay acceso incluido, pega el token cuando aparezca el campo oculto. Enter permite omitirlo.
    El programa valida el acceso y cifra el token con tu perfil de Windows.
 4. Autoriza el servidor oficial de Canva cuando Codex te lo solicite.
    Abre un chat nuevo para que Codex detecte las herramientas.
@@ -34,6 +35,16 @@ Mediana, fucsia, teléfono 6000-0000, sin QR. Muéstrame la prueba.
 También puedes pegar el mensaje del cliente. Revisa el nombre, la fecha,
 el teléfono, el encuadre y el destino de WhatsApp antes de aprobar.
 Usa datos reales solo en pedidos reales. Las pruebas no necesitan crear QR.
+
+Para una placa con QR indica también, por ejemplo,
+«Datos de contacto en dos líneas, Ana Pérez y 6000-1234».
+El WhatsApp sigue siendo el primer número del frente. El reverso usa el
+color del frente salvo que pidas otro color o un fondo transparente.
+Para cambiar solo el reverso indica la referencia o URL del QR y el cambio.
+
+Si el ZIP es PRIVADO contiene una credencial. Pásalo únicamente a la PC
+autorizada, por un medio protegido. Tras instalar elimina la copia extraída
+y el ZIP de transporte. La instalación conserva el acceso cifrado en Windows.
 
 ENTREGA
 

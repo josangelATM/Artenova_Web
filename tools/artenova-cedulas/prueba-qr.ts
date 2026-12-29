@@ -13,6 +13,12 @@ async function main() {
       contactText: "6000-0000\n6000-0001",
       size, foregroundColor: "#FFFFFF", backgroundColor: "#40A3BE", transparentBackground: true,
     };
+    for (const color of ["#123B91", "#D73360", "#383838", "#DA322D", "#369B40"]) {
+      const plate = { ...input, transparentBackground: false, backgroundColor: color,
+        contactText: "José & Ana\n6000-1234\n\n<Panamá>" };
+      await writeFile(join(out, size + color + ".svg"), renderQrPlateSvg(url, plate));
+      await writeFile(join(out, size + color + ".png"), await renderQrPlatePng(url, plate));
+    }
     await writeFile(join(out, size + ".svg"), renderQrPlateSvg(url, input));
     await writeFile(join(out, size + ".png"), await renderQrPlatePng(url, input));
   }

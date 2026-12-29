@@ -2,7 +2,7 @@
 
 El ZIP se genera en Windows x64. Las fuentes de la skill viven en `skill`. La compilación añade los moldeados de Silhouette de `apps/api/src/lib/qrPlateShapes.ts`, dos identificadores de Canva, las licencias y el ejecutable con sus dependencias. No copies el directorio de fuentes como sustituto del ZIP.
 
-Desde la raíz, con Python 3.11 x64 y las dependencias del proyecto web instaladas, usa PowerShell. Define CANVA_CANINA y CANVA_FELINA en el entorno con los ID de los dos modelos A4 aprobados de una página. No incluyas tokens de acceso.
+Desde la raíz, con Python 3.11 x64 y las dependencias del proyecto web instaladas, usa PowerShell. Define CANVA_CANINA y CANVA_FELINA en el entorno con los ID de los dos modelos horizontales aprobados de una página. No incluyas tokens de acceso.
 
 ```powershell
 $src = 'tools/artenova-cedulas'
@@ -20,7 +20,7 @@ Las pruebas de QR generan una dirección ficticia en memoria con el renderizador
 
 Si se mueve una capa del diseño, revisar `modelos.json` frente a las coordenadas del documento leído en Canva, actualizar las pruebas y volver a generar el paquete. La numeración de capas puede cambiar al copiar. El exportador busca posiciones y tipos. Usa fotos y teléfonos ficticios para las pruebas. No guardes pedidos, capturas o archivos de producción en este repositorio.
 
-## Integración 2.0
+## Integración 2.2
 
 La aplicación Express usa PostgreSQL. Aplica las migraciones de Prisma antes de arrancar la API. La imagen de producción ya ejecuta db:deploy. Verifica que GET /api/health responda 200 y que GET /api/v1/cedulas/estado sin credenciales responda 401 con JSON. Un 404 indica que no está activa la versión nueva.
 
@@ -30,4 +30,6 @@ El cliente usa Authorization Bearer en /api/v1/cedulas. GET /estado verifica la 
 
 La prueba de integración requiere PostgreSQL local desechable, base cedulas_test en 127.0.0.1 y DATABASE_URL apuntando solo a esa base. Ejecuta db:deploy, define CEDULAS_TEST_DB=1 y ejecuta pnpm --filter @artenova/api exec vitest run src/tests/cedulas.test.ts. Esta prueba genera y revoca claves en la base aislada.
 
-Para instalar sin configurar sesiones usa Instalar.ps1 -SinConfigurar. Luego ejecuta Configurar.cmd desde el directorio instalado. El servidor canva-artenova debe ofrecer export-design. Si falta la capacidad, conserva la copia editable y el estado local. No des por verificado el flujo hasta descargar una copia por el MCP y comprobar la salida en ambas PC.
+Para instalar sin configurar sesiones usa Instalar.ps1 -SinConfigurar. Luego ejecuta Configurar.cmd desde el directorio instalado. El flujo de Canva usa la miniatura horizontal de la última edición. Alinear usa la página sin editar y la respuesta posterior al reemplazo de texto.
+
+POST /qrs admite datos_contacto (hasta 200 caracteres), color_reverso (#RRGGBB) y fondo_transparente (false por defecto). PATCH /qrs/:referencia/placa exige url_qr, destino y revision de la consulta, junto con al menos uno de estos tres campos. La revisión también se admite en las descargas como ?revision=. Un 409 exige revisar de nuevo. La reimpresión usa exclusivamente GET. No se requieren cambios de esquema para esta versión.
